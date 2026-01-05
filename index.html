@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Calculator</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+        }
+
+        html,
+        body {
+            height: 100%;
+            margin: 0;
+            background: black;
+            color:black;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .calc {
+            width: 360px;
+            max-width: 95vw;
+            background: linear-gradient(180deg, var(--panel), rgba(147, 159, 170, 0.9));
+            border-radius: 18px;
+            box-shadow: 0 10px 30px rgba(112, 123, 145, 0.7);
+            padding: 16px;
+            display: grid;
+            grid-template-rows: auto auto 1fr;
+            gap: 12px;
+        }
+
+        /* display */
+        .display {
+            background:white;
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .top-row .history-btn {
+            font-size: 13px;
+            color: white;
+            opacity: .9;
+            border: 0;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        .expr {
+            font-size: 14px;
+            color: skyblue;
+            min-height: 18px;
+            word-break: break-all;
+        }
+
+        .value {
+            font-size: 28px;
+            font-weight: 600;
+            min-height: 34px;
+            word-break: break-all;
+        }
+
+        /* keypad */
+        .keys {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        button.key {
+            appearance: none;
+            border: 0;
+            padding: 14px;
+            border-radius: 10px;
+            background: skyblue;
+            color: #f7f7f8;
+            font-size: 18px;
+            cursor: pointer;
+            box-shadow: inset 0 -2px 0 rgba(15, 15, 15, 0.35);
+        }
+
+        button.key.operator {
+            background: rgb(31, 159, 210);
+            color: rgb(243, 239, 239);
+            font-weight: 600;
+        }
+
+        button.key.func {
+            background: linear-gradient(180deg, #525455, #88b3e9);
+            color: rgb(237, 240, 241);
+            font-weight: 600;
+        }
+
+        button.key.wide {
+            grid-column: span 2;
+        }
+
+        button.key:active {
+            transform: translateY(1px);
+        }
+
+        /* history pane */
+        .history {
+            max-height: 160px;
+            overflow: auto;
+            background: rgba(255, 255, 255, 0.02);
+            padding: 8px;
+            border-radius: 8px;
+            display: none;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .history.active {
+            display: flex;
+        }
+
+        .hist-item {
+            font-size: 13px;
+            color: var(--muted);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .hist-item .res {
+            color: #dbeafe;
+            font-weight: 600;
+            margin-left: 12px;
+        }
+
+        /* responsive */
+        @media (max-width:412px) {
+            .value {
+                font-size: 24px
+            }
+
+            button.key {
+                padding: 12px;
+                font-size: 16px
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="calc" role="application" aria-label="Calculator">
+        <section class="display" aria-live="polite">
+            <div class="top-row">
+                <div class="expr" id="expression" aria-hidden="false"></div>
+                <button class="history-btn" id="toggleHistory" title="Show history">History</button>
+            </div>
+            <div class="value" id="value">0</div>
+        </section>
+
+        <section class="history" id="history" aria-hidden="true"></section>
+
+        <section class="keys" role="group" aria-label="Calculator keys">
+            <!-- Row 1 -->
+            <button class="key func" data-action="clear">C</button>
+            <button class="key func" data-action="toggleSign">+/-</button>
+            <button class="key func" data-action="percent">%</button>
+            <button class="key operator" data-value="/">÷</button>
+
+            <!-- Row 2 -->
+            <button class="key" data-value="7">7</button>
+            <button class="key" data-value="8">8</button>
+            <button class="key" data-value="9">9</button>
+            <button class="key operator" data-value="*">×</button>
+
+            <!-- Row 3 -->
+            <button class="key" data-value="4">4</button>
+            <button class="key" data-value="5">5</button>
+            <button class="key" data-value="6">6</button>
+            <button class="key operator" data-value="-">−</button>
+
+            <!-- Row 4 -->
+            <button class="key" data-value="1">1</button>
+            <button class="key" data-value="2">2</button>
+            <button class="key" data-value="3">3</button>
+            <button class="key operator" data-value="+">+</button>
+
+            <!-- Row 5 -->
+            <button class="key" data-value="0">0</button>
+            <button class="key" data-value=".">.</button>
+            <button class="key func" data-action="backspace">⌫</button>
+            <button class="key operator wide" data-action="equals">=</button>
+        </section>
+    </main>
+
+    <script>
+        (() => {
+            const exprEl = document.getElementById('expression');
+            const valEl = document.getElementById('value');
+            const historyEl = document.getElementById('history');
+            const toggleHistoryBtn = document.getElementById('toggleHistory');
+
+            let expression = '';
+            let lastResult = null;
+            const history = [];
+
+            function updateDisplay() {
+                exprEl.textContent = expression || '';
+                valEl.textContent = expression ? expressionToDisplay(expression) : (lastResult !== null ? String(lastResult) : '0');
+            }
+
+            function expressionToDisplay(s) {
+                // show × ÷ symbols for display friendliness
+                return s.replace(/\*/g, '×').replace(/\//g, '÷');
+            }
+
+            function pushHistory(item) {
+                history.unshift(item);
+                if (history.length > 20) history.pop();
+                renderHistory();
+            }
+
+            function renderHistory() {
+                historyEl.innerHTML = '';
+                if (history.length === 0) {
+                    const p = document.createElement('div');
+                    p.className = 'hist-item';
+                    p.textContent = 'No history yet';
+                    historyEl.appendChild(p);
+                    return;
+                }
+                history.forEach(h => {
+                    const row = document.createElement('div');
+                    row.className = 'hist-item';
+                    const left = document.createElement('div');
+                    left.textContent = expressionToDisplay(h.expr);
+                    const right = document.createElement('div');
+                    right.className = 'res';
+                    right.textContent = h.res;
+                    row.appendChild(left);
+                    row.appendChild(right);
+                    row.title = h.expr + ' = ' + h.res;
+                    row.addEventListener('click', () => {
+                        expression = h.expr;
+                        lastResult = h.res;
+                        updateDisplay();
+                    });
+                    historyEl.appendChild(row);
+                });
+            }
+
+            function safeEval(raw) {
+                // sanitize input string: only allow digits, operators, parentheses, dot and percent
+                // We will replace percent with (/100) before evaluating.
+                if (!raw || typeof raw !== 'string') throw new Error('Invalid expression');
+                // remove spaces
+                let s = raw.replace(/\s+/g, '');
+
+                // Reject any disallowed characters
+                if (/[^0-9+\-*/().%]/.test(s)) throw new Error('Invalid characters in expression');
+
+                // Prevent sequences like '/' or '+' at start or multiple operators except unary minus
+                // Replace occurrences of '%' by '/100' (e.g., 50% -> 50/100)
+                s = s.replace(/%/g, '/100');
+
+                // disallow double operator sequences like ++, **, //, -- (except leading - or after '(')
+                if (/[+\-*/]{2,}/.test(s.replace(/\(-/g, '('))) {
+                    // allow one minus after ( for unary
+                    // we'll still attempt evaluation; if invalid, it'll throw
+                }
+
+                // Final safety: create a Function which returns the expression. This runs in local scope only.
+                // Using Function is acceptable here because we've validated characters.
+                // But be aware: this will evaluate JS numeric semantics.
+                try {
+                    // eslint-disable-next-line no-new-func
+                    const fn = new Function('return ' + s);
+                    const result = fn();
+                    if (!isFinite(result)) throw new Error('Result not finite');
+                    // Round small floating errors to something reasonable
+                    const rounded = Math.round((result + Number.EPSILON) * 1e12) / 1e12;
+                    return rounded;
+                } catch (e) {
+                    throw new Error('Malformed expression');
+                }
+            }
+
+            function pressKey(key) {
+                if (key === 'clear') {
+                    expression = '';
+                    lastResult = null;
+                    updateDisplay();
+                    return;
+                }
+                if (key === 'backspace') {
+                    expression = expression.slice(0, -1);
+                    updateDisplay();
+                    return;
+                }
+                if (key === 'equals') {
+                    evaluate();
+                    return;
+                }
+                if (key === 'percent') {
+                    expression += '%';
+                    updateDisplay();
+                    return;
+                }
+                if (key === 'toggleSign') {
+                    // naive toggle: if expression is empty, start with '-'
+                    if (!expression) {
+                        expression = '-';
+                    } else {
+                        // attempt to toggle sign of last number
+                        // find last number start
+                        const m = expression.match(/(.*?)([-+]?\d+(\.\d+)?%?)$/);
+                        if (m) {
+                            const prefix = m[1] || '';
+                            let num = m[2] || '';
+                            if (num.startsWith('-')) num = num.slice(1);
+                            else num = '-' + num;
+                            expression = prefix + num;
+                        } else {
+                            // fallback: prepend '-'
+                            expression = '-' + expression;
+                        }
+                    }
+                    updateDisplay();
+                    return;
+                }
+                // default: append the value
+                expression += key;
+                updateDisplay();
+            }
+
+            function evaluate() {
+                if (!expression) return;
+                try {
+                    const res = safeEval(expression);
+                    pushHistory({ expr: expression, res });
+                    lastResult = res;
+                    expression = ''; // clear expression after evaluation
+                    updateDisplay();
+                } catch (e) {
+                    // show error briefly
+                    const prev = valEl.textContent;
+                    valEl.textContent = 'Error';
+                    setTimeout(() => valEl.textContent = prev, 900);
+                }
+            }
+
+            // wire UI buttons
+            document.querySelectorAll('button.key').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const v = btn.dataset.value;
+                    const action = btn.dataset.action;
+                    if (action) pressKey(action);
+                    else if (v) pressKey(v);
+                });
+            });
+
+            // keyboard support
+            window.addEventListener('keydown', (ev) => {
+                if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
+                const k = ev.key;
+                if ((/^[0-9]$/).test(k)) { pressKey(k); ev.preventDefault(); return; }
+                if (k === '.' || k === ',') { pressKey('.'); ev.preventDefault(); return; }
+                if (k === '+' || k === '-' || k === '*' || k === '/') { pressKey(k); ev.preventDefault(); return; }
+                if (k === 'Enter' || k === '=') { pressKey('equals'); ev.preventDefault(); return; }
+                if (k === 'Backspace') { pressKey('backspace'); ev.preventDefault(); return; }
+                if (k === 'Escape') { pressKey('clear'); ev.preventDefault(); return; }
+                if (k === '%') { pressKey('percent'); ev.preventDefault(); return; }
+                // parentheses
+                if (k === '(' || k === ')') { pressKey(k); ev.preventDefault(); return; }
+            });
+
+            toggleHistoryBtn.addEventListener('click', () => {
+                historyEl.classList.toggle('active');
+                toggleHistoryBtn.textContent = historyEl.classList.contains('active') ? 'Hide' : 'History';
+                historyEl.setAttribute('aria-hidden', historyEl.classList.contains('active') ? 'false' : 'true');
+            });
+
+            // initial render
+            updateDisplay();
+            renderHistory();
+
+            // expose for debugging (optional)
+            window.__calc = { getExpression: () => expression, getHistory: () => history };
+        })();
+    </script>
+</body>
+
+</html>
